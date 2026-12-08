@@ -15,9 +15,8 @@
 <body>
   <div id="map"></div>
 
-  <script type="module">
-    import { MarkerClusterer } from "https://esm.sh/@googlemaps/markerclusterer@2.5.3";
-
+  <script src="https://unpkg.com/@googlemaps/markerclusterer@2.5.3/dist/index.min.js"></script>
+  <script>
     const VISITED_CSV_URL = "./101_Visited_Japan.csv";
     const UNVISITED_CSV_URL = "./102_NotVisited_Japan.csv";
 
@@ -47,13 +46,12 @@
     }
 
     function createPinIcon(fillColor) {
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">
-          <path d="M16 1C8.27 1 2 7.27 2 15c0 10.25 14 26 14 26s14-15.75 14-26C30 7.27 23.73 1 16 1z"
-                fill="${fillColor}" stroke="#ffffff" stroke-width="2"/>
-          <circle cx="16" cy="15" r="5" fill="#ffffff"/>
-        </svg>
-      `.trim();
+      const svg =
+        '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">' +
+        '<path d="M16 1C8.27 1 2 7.27 2 15c0 10.25 14 26 14 26s14-15.75 14-26C30 7.27 23.73 1 16 1z" ' +
+        'fill="' + fillColor + '" stroke="#ffffff" stroke-width="2"/>' +
+        '<circle cx="16" cy="15" r="5" fill="#ffffff"/>' +
+        '</svg>';
 
       return {
         url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
@@ -64,21 +62,22 @@
 
     function createClusterRenderer(bgColor) {
       return {
-        render({ count, position }) {
+        render: function ({ count, position }) {
           const size = count < 10 ? 36 : count < 50 ? 44 : 52;
-          const svg = `
-            <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-              <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 2}"
-                      fill="${bgColor}" fill-opacity="0.9" stroke="#ffffff" stroke-width="3"/>
-            </svg>
-          `.trim();
+          const half = size / 2;
+          const radius = half - 2;
+          const svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '">' +
+            '<circle cx="' + half + '" cy="' + half + '" r="' + radius + '" ' +
+            'fill="' + bgColor + '" fill-opacity="0.9" stroke="#ffffff" stroke-width="3"/>' +
+            '</svg>';
 
           return new google.maps.Marker({
-            position,
+            position: position,
             icon: {
               url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
               scaledSize: new google.maps.Size(size, size),
-              anchor: new google.maps.Point(size / 2, size / 2)
+              anchor: new google.maps.Point(half, half)
             },
             label: {
               text: String(count),
@@ -95,7 +94,7 @@
     async function loadCsvMarkers({ url, statusLabel, pinColor, map, infoWindow, Marker, bounds }) {
       const res = await fetch(url);
       if (!res.ok) {
-        throw new Error(`${url} の読み込みに失敗しました`);
+        throw new Error(url + " の読み込みに失敗しました");
       }
 
       const text = await res.text();
@@ -118,17 +117,17 @@
 
         if (!name || Number.isNaN(lat) || Number.isNaN(lng)) continue;
 
-        const position = { lat, lng };
+        const position = { lat: lat, lng: lng };
         const marker = new Marker({
-          position,
-          title: `${name}（${statusLabel}）`,
-          icon
+          position: position,
+          title: name + "（" + statusLabel + "）",
+          icon: icon
         });
 
         marker.addListener("click", () => {
-          const addressHtml = address ? `<br><small>${address}</small>` : "";
+          const addressHtml = address ? "<br><small>" + address + "</small>" : "";
           infoWindow.setContent(
-            `<strong>${name}</strong><br><span>${statusLabel}</span>${addressHtml}`
+            "<strong>" + name + "</strong><br><span>" + statusLabel + "</span>" + addressHtml
           );
           infoWindow.open(map, marker);
         });
@@ -143,6 +142,7 @@
     async function initMap() {
       const { Map, InfoWindow } = await google.maps.importLibrary("maps");
       const { Marker } = await google.maps.importLibrary("marker");
+      const ClustererClass = window.markerClusterer && window.markerClusterer.MarkerClusterer;
 
       const map = new Map(document.getElementById("map"), {
         center: { lat: 35.6812, lng: 139.7671 },
@@ -157,36 +157,40 @@
           url: VISITED_CSV_URL,
           statusLabel: "訪問済み",
           pinColor: "#1E8E3E",
-          map,
-          infoWindow,
-          Marker,
-          bounds
+          map: map,
+          infoWindow: infoWindow,
+          Marker: Marker,
+          bounds: bounds
         }),
         loadCsvMarkers({
           url: UNVISITED_CSV_URL,
           statusLabel: "未訪問",
           pinColor: "#D93025",
-          map,
-          infoWindow,
-          Marker,
-          bounds
+          map: map,
+          infoWindow: infoWindow,
+          Marker: Marker,
+          bounds: bounds
         })
       ]);
 
-      if (visitedMarkers.length > 0) {
-        new MarkerClusterer({
-          map,
-          markers: visitedMarkers,
-          renderer: createClusterRenderer("#1E8E3E")
-        });
-      }
-
-      if (unvisitedMarkers.length > 0) {
-        new MarkerClusterer({
-          map,
-          markers: unvisitedMarkers,
-          renderer: createClusterRenderer("#D93025")
-        });
+      if (ClustererClass) {
+        if (visitedMarkers.length > 0) {
+          new ClustererClass({
+            map: map,
+            markers: visitedMarkers,
+            renderer: createClusterRenderer("#1E8E3E")
+          });
+        }
+        if (unvisitedMarkers.length > 0) {
+          new ClustererClass({
+            map: map,
+            markers: unvisitedMarkers,
+            renderer: createClusterRenderer("#D93025")
+          });
+        }
+      } else {
+        visitedMarkers.forEach((m) => m.setMap(map));
+        unvisitedMarkers.forEach((m) => m.setMap(map));
       }
 
       if (visitedMarkers.length + unvisitedMarkers.length > 0) {
@@ -202,7 +206,7 @@
         e.set("libraries", [...r] + "");
         for (k in g) e.set(k.replace(/[A-Z]/g, t => "_" + t[0].toLowerCase()), g[k]);
         e.set("callback", c + ".maps." + q);
-        a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
+        a.src = "https://maps." + c + "apis.com/maps/api/js?" + e;
         d[q] = f;
         a.onerror = () => h = n(Error(p + " could not load."));
         a.nonce = m.querySelector("script[nonce]")?.nonce || "";
@@ -210,8 +214,7 @@
       }));
       d[l] ? console.warn(p + " only loads once. Ignoring:", g) : d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n));
     })({
-      key: "AIzaSyCln-Or-B7pgaatqbh40KN_p6xNuuNXPrU
-",
+      key: "AIzaSyCln-Or-B7pgaatqbh40KN_p6xNuuNXPrU",
       v: "weekly"
     });
 
