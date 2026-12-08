@@ -16,9 +16,8 @@
   <div id="map"></div>
 
   <script>
-    // 訪問済み・未訪問それぞれのCSVファイル名に合わせて変更してください
-    const 101_Visited_Japan.csv_URL = "./101_Visited_Japan.csv";
-    const 102_NotVisited_Japan.csv_URL = "./102_NotVisited_Japan.csv";
+    const VISITED_CSV_URL = "./101_Visited_Japan.csv";
+    const UNVISITED_CSV_URL = "./102_NotVisited_Japan.csv";
 
     function parseCSVLine(line) {
       const result = [];
@@ -45,7 +44,6 @@
       return result;
     }
 
-    // 色付きのシンプルなSVGピンアイコンを生成
     function createPinIcon(fillColor) {
       const svg = `
         <svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">
@@ -152,6 +150,6 @@
   </script>
 
   <!-- YOUR_API_KEY をご自身のGoogle Maps APIキーに書き換えてください -->
-  <script async src="https://maps.googleapis.com/maps/api/js?key=AIzaSyCln-Or-B7pgaatqbh40KN_p6xNuuNXPrU&v=weekly"></script>
+  <script async src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&v=weekly"></script>
 </body>
 </html>
