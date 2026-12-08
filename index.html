@@ -1,1 +1,157 @@
-test
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starbucks Map</title>
+  <style>
+    html, body, #map {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <script>
+    // 訪問済み・未訪問それぞれのCSVファイル名に合わせて変更してください
+    const 101_Visited_Japan.csv_URL = "./101_Visited_Japan.csv";
+    const 102_NotVisited_Japan.csv_URL = "./102_NotVisited_Japan.csv";
+
+    function parseCSVLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (char === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (char === "," && !inQuotes) {
+          result.push(current.trim());
+          current = "";
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    // 色付きのシンプルなSVGピンアイコンを生成
+    function createPinIcon(fillColor) {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">
+          <path d="M16 1C8.27 1 2 7.27 2 15c0 10.25 14 26 14 26s14-15.75 14-26C30 7.27 23.73 1 16 1z"
+                fill="${fillColor}" stroke="#ffffff" stroke-width="2"/>
+          <circle cx="16" cy="15" r="5" fill="#ffffff"/>
+        </svg>
+      `.trim();
+
+      return {
+        url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+        scaledSize: new google.maps.Size(32, 42),
+        anchor: new google.maps.Point(16, 42)
+      };
+    }
+
+    async function loadCsvMarkers({ url, statusLabel, pinColor, map, infoWindow, Marker, bounds }) {
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`${url} の読み込みに失敗しました`);
+      }
+
+      const text = await res.text();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+
+      // 1行目がヘッダーなら slice(1)、データ直始まりなら slice(0) に変更
+      const dataLines = lines.slice(1);
+      const icon = createPinIcon(pinColor);
+      let addedCount = 0;
+
+      for (const line of dataLines) {
+        const cols = parseCSVLine(line);
+        const name = cols[0];          // A列：店舗名
+        const lat = parseFloat(cols[2]); // C列：緯度
+        const lng = parseFloat(cols[3]); // D列：経度
+
+        if (!name || Number.isNaN(lat) || Number.isNaN(lng)) continue;
+
+        const position = { lat, lng };
+        const marker = new Marker({
+          map,
+          position,
+          title: `${name}（${statusLabel}）`,
+          icon
+        });
+
+        marker.addListener("click", () => {
+          infoWindow.setContent(`<strong>${name}</strong><br><span>${statusLabel}</span>`);
+          infoWindow.open(map, marker);
+        });
+
+        bounds.extend(position);
+        addedCount++;
+      }
+
+      return addedCount;
+    }
+
+    async function initMap() {
+      const { Map, InfoWindow } = await google.maps.importLibrary("maps");
+      const { Marker } = await google.maps.importLibrary("marker");
+
+      const map = new Map(document.getElementById("map"), {
+        center: { lat: 35.6812, lng: 139.7671 },
+        zoom: 11
+      });
+
+      const infoWindow = new InfoWindow();
+      const bounds = new google.maps.LatLngBounds();
+
+      const [visitedCount, unvisitedCount] = await Promise.all([
+        loadCsvMarkers({
+          url: VISITED_CSV_URL,
+          statusLabel: "訪問済み",
+          pinColor: "#1E8E3E",
+          map,
+          infoWindow,
+          Marker,
+          bounds
+        }),
+        loadCsvMarkers({
+          url: UNVISITED_CSV_URL,
+          statusLabel: "未訪問",
+          pinColor: "#D93025",
+          map,
+          infoWindow,
+          Marker,
+          bounds
+        })
+      ]);
+
+      if (visitedCount + unvisitedCount > 0) {
+        map.fitBounds(bounds);
+      }
+    }
+
+    initMap().catch((err) => {
+      console.error(err);
+      alert("マップデータの読み込みに失敗しました。CSVファイル名や配置を確認してください。");
+    });
+  </script>
+
+  <!-- YOUR_API_KEY をご自身のGoogle Maps APIキーに書き換えてください -->
+  <script async src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&v=weekly"></script>
+</body>
+</html>
