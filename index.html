@@ -15,7 +15,9 @@
 <body>
   <div id="map"></div>
 
-  <script>
+  <script type="module">
+    import { MarkerClusterer } from "https://esm.sh/@googlemaps/markerclusterer@2.5.3";
+
     const VISITED_CSV_URL = "./101_Visited_Japan.csv";
     const UNVISITED_CSV_URL = "./102_NotVisited_Japan.csv";
 
@@ -60,6 +62,36 @@
       };
     }
 
+    function createClusterRenderer(bgColor) {
+      return {
+        render({ count, position }) {
+          const size = count < 10 ? 36 : count < 50 ? 44 : 52;
+          const svg = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+              <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 2}"
+                      fill="${bgColor}" fill-opacity="0.9" stroke="#ffffff" stroke-width="3"/>
+            </svg>
+          `.trim();
+
+          return new google.maps.Marker({
+            position,
+            icon: {
+              url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+              scaledSize: new google.maps.Size(size, size),
+              anchor: new google.maps.Point(size / 2, size / 2)
+            },
+            label: {
+              text: String(count),
+              color: "#ffffff",
+              fontSize: "12px",
+              fontWeight: "bold"
+            },
+            zIndex: Number(google.maps.Marker.MAX_ZINDEX) + count
+          });
+        }
+      };
+    }
+
     async function loadCsvMarkers({ url, statusLabel, pinColor, map, infoWindow, Marker, bounds }) {
       const res = await fetch(url);
       if (!res.ok) {
@@ -75,11 +107,12 @@
       // 1行目がヘッダーなら slice(1)、データ直始まりなら slice(0) に変更
       const dataLines = lines.slice(1);
       const icon = createPinIcon(pinColor);
-      let addedCount = 0;
+      const markers = [];
 
       for (const line of dataLines) {
         const cols = parseCSVLine(line);
         const name = cols[0];          // A列：店舗名
+        const address = cols[1] || ""; // B列：住所
         const lat = parseFloat(cols[2]); // C列：緯度
         const lng = parseFloat(cols[3]); // D列：経度
 
@@ -87,22 +120,24 @@
 
         const position = { lat, lng };
         const marker = new Marker({
-          map,
           position,
           title: `${name}（${statusLabel}）`,
           icon
         });
 
         marker.addListener("click", () => {
-          infoWindow.setContent(`<strong>${name}</strong><br><span>${statusLabel}</span>`);
+          const addressHtml = address ? `<br><small>${address}</small>` : "";
+          infoWindow.setContent(
+            `<strong>${name}</strong><br><span>${statusLabel}</span>${addressHtml}`
+          );
           infoWindow.open(map, marker);
         });
 
         bounds.extend(position);
-        addedCount++;
+        markers.push(marker);
       }
 
-      return addedCount;
+      return markers;
     }
 
     async function initMap() {
@@ -117,7 +152,7 @@
       const infoWindow = new InfoWindow();
       const bounds = new google.maps.LatLngBounds();
 
-      const [visitedCount, unvisitedCount] = await Promise.all([
+      const [visitedMarkers, unvisitedMarkers] = await Promise.all([
         loadCsvMarkers({
           url: VISITED_CSV_URL,
           statusLabel: "訪問済み",
@@ -138,7 +173,23 @@
         })
       ]);
 
-      if (visitedCount + unvisitedCount > 0) {
+      if (visitedMarkers.length > 0) {
+        new MarkerClusterer({
+          map,
+          markers: visitedMarkers,
+          renderer: createClusterRenderer("#1E8E3E")
+        });
+      }
+
+      if (unvisitedMarkers.length > 0) {
+        new MarkerClusterer({
+          map,
+          markers: unvisitedMarkers,
+          renderer: createClusterRenderer("#D93025")
+        });
+      }
+
+      if (visitedMarkers.length + unvisitedMarkers.length > 0) {
         map.fitBounds(bounds);
       }
     }
@@ -159,7 +210,8 @@
       }));
       d[l] ? console.warn(p + " only loads once. Ignoring:", g) : d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n));
     })({
-      key: "AIzaSyCln-Or-B7pgaatqbh40KN_p6xNuuNXPrU",
+      key: "AIzaSyCln-Or-B7pgaatqbh40KN_p6xNuuNXPrU
+",
       v: "weekly"
     });
 
