@@ -44,7 +44,13 @@
       result.push(current.trim());
       return result;
     }
-
+function createCatIcon() {
+  return {
+    url: "./Norn6.png",
+    scaledSize: new google.maps.Size(44, 44),
+    anchor: new google.maps.Point(22, 22)
+  };
+}
     function createPinIcon(fillColor) {
       const svg =
         '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">' +
@@ -105,7 +111,10 @@
 
       // 1行目がヘッダーなら slice(1)、データ直始まりなら slice(0) に変更
       const dataLines = lines.slice(1);
-      const icon = createPinIcon(pinColor);
+     const icon =
+  statusLabel === "訪問済み"
+    ? createCatIcon()
+    : createPinIcon(pinColor);
       const markers = [];
 
       for (const line of dataLines) {
